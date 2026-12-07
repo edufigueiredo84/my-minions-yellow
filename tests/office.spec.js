@@ -23,34 +23,21 @@ test("six people, official logo and full viewport", async ({ page }) => {
   ).toBe(true);
   expect(errors).toEqual([]);
 });
-test("edit, queue, reorder, complete, remove and persist", async ({ page }) => {
+test("edit, complete and persist the current mission", async ({ page }) => {
   await page.goto("/");
   await page.locator(".person-card").nth(4).click();
+  await expect(page.getByRole("button", { name: "Concluir missão" })).toBeDisabled();
   await page.getByLabel("Missão atual").fill("Missão de teste");
-  for (const task of ["Primeira tarefa", "Segunda tarefa"]) {
-    await page.getByLabel(/Próximas decolagens/).fill(task);
-    await page.getByRole("button", { name: "Adicionar à fila" }).click();
-  }
-  await page.getByRole("button", { name: "Mover tarefa 2 para cima" }).click();
-  await page
-    .getByRole("button", { name: "Concluir e iniciar a próxima" })
-    .click();
-  await expect(page.getByLabel("Missão atual")).toHaveValue("Segunda tarefa");
-  await page.getByRole("button", { name: "Remover tarefa 1" }).click();
   await page.getByRole("button", { name: "Salvar alterações" }).click();
   await page.reload();
-  await expect(page.locator(".person-card").nth(4)).toContainText(
-    "Segunda tarefa",
-  );
+  await expect(page.locator(".person-card").nth(4)).toContainText("Missão de teste");
+  await expect(page.locator(".person-card").nth(4)).not.toContainText("Fila");
   await page.locator(".person-card").nth(4).click();
-  await expect(page.locator(".queue-list li")).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Concluir e iniciar a próxima" })
-    .click();
+  await page.getByRole("button", { name: "Concluir missão" }).click();
+  await expect(page.getByLabel("Missão atual")).toHaveValue("");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
-  await expect(page.locator(".person-card").nth(4)).toContainText(
-    "Livre para decolar",
-  );
+  await expect(page.locator(".person-card").nth(4)).toContainText("Livre para decolar");
+  await expect(page.locator(".person-card").nth(4)).toHaveClass(/idle/);
 });
 test("cancel preserves task and task strings render safely", async ({
   page,
@@ -155,21 +142,15 @@ test("a conversation lasts one minute and the character returns to work", async 
   );
 });
 
-test("an idle person can start a task from their queue", async ({ page }) => {
+test("an idle person gets a mission from the dock button", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".person-card").nth(4).click();
-  await page.getByLabel(/Próximas decolagens/).fill("Primeira missão");
-  await page.getByRole("button", { name: "Adicionar à fila" }).click();
-  await page
-    .getByRole("button", { name: "Iniciar próxima tarefa", exact: false })
-    .click();
-  await expect(page.getByLabel("Missão atual")).toHaveValue("Primeira missão");
+  await page.getByRole("button", { name: "Nova tarefa" }).click();
+  await page.getByLabel("Colaborador", { exact: true }).selectOption("4");
+  await page.getByLabel("Missão atual").fill("Primeira missão");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
-  await expect(page.locator(".person-card").nth(4)).toContainText(
-    "Primeira missão",
-  );
+  await expect(page.locator(".person-card").nth(4)).toContainText("Primeira missão");
+  await expect(page.locator(".person-card").nth(4)).not.toHaveClass(/idle/);
 });
-
 
 test("floating panels collapse without resizing the office", async ({page}) => {
   await page.goto("/");

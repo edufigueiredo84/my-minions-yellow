@@ -1,3 +1,4 @@
+import { clock, elapsedNow, timerText } from "../hq.js";
 import { BUF_W, BUF_H, ROOM_W, ROOM_D, isoF } from "./iso.js";
 import { createRoom, SEATS, SPOTS, SCREENS, isBlocked, visitorTiles, paintScreen } from "./room.js";
 import { getSprite, headIcon, SHADOW, RING, AX, AY } from "./avatar.js";
@@ -333,7 +334,7 @@ export function mountScene(people, { onActivity = () => {} } = {}) {
       case "return":
         return "Voltando para a estação";
       case "coffee":
-        return "Pausa para o café";
+        return "Tomando café";
       case "water":
         return "Bebendo água";
       case "chat":
@@ -350,7 +351,6 @@ export function mountScene(people, { onActivity = () => {} } = {}) {
     b.className = "character";
     b.id = `character-${a.i}`;
     b.dataset.person = a.i;
-    b.setAttribute("aria-label", `Editar tarefas de ${a.p.name}`);
     b.addEventListener("pointerenter", () => setHover(a.i));
     b.addEventListener("pointerleave", () => setHover(null));
     b.addEventListener("focus", () => setHover(a.i));
@@ -358,6 +358,15 @@ export function mountScene(people, { onActivity = () => {} } = {}) {
     layer.append(b);
     return b;
   });
+
+  function labelButtons() {
+    for (const a of actors) {
+      buttons[a.i].setAttribute("aria-label", a.p.hq ? `O que ${a.p.name} está fazendo` : `Editar a missão de ${a.p.name}`);
+      // Quem vem do Yellow Space só mostra o cartão; não há o que editar.
+      buttons[a.i].classList.toggle("readonly", !!a.p.hq);
+    }
+  }
+  labelButtons();
 
   function report(a) {
     const label = activity(a);
@@ -376,15 +385,10 @@ export function mountScene(people, { onActivity = () => {} } = {}) {
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   function fillCard(a) {
     const p = a.p;
-    const q = p.queue;
     card.innerHTML = `<div class="actor-card-head"><strong>${esc(p.name)}</strong><span>${esc(p.role)}</span></div>
 <p class="actor-card-activity"><i class="dot"></i>${esc(a.label)}</p>
-<p class="actor-card-label">Agora</p><p class="actor-card-task ${p.task ? "" : "idle"}">${esc(p.task || "Livre para decolar")}</p>
-<p class="actor-card-label">Fila · ${q.length}</p>${
-      q.length
-        ? `<ol>${q.slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join("")}</ol>${q.length > 3 ? `<p class="actor-card-more">+${q.length - 3} na fila</p>` : ""}`
-        : `<p class="actor-card-empty">Sem tarefas na fila</p>`
-    }<p class="actor-card-hint">Clique para editar</p>`;
+<p class="actor-card-label">Agora${p.hq?.project ? ` · ${esc(p.hq.project)}` : ""}</p><p class="actor-card-task ${p.task ? "" : "idle"}">${esc(p.task || "Livre para decolar")}</p>${p.hq?.timer ? `<p class="actor-card-timer ${p.hq.timer.state}"><span data-timer="${a.i}">${timerText(p.hq.timer)}</span></p>` : ""}
+${p.hq ? "" : `<p class="actor-card-hint">Clique para editar</p>`}`;
   }
   function setHover(i) {
     hover = i;
@@ -744,8 +748,17 @@ export function mountScene(people, { onActivity = () => {} } = {}) {
   function plateText(a) {
     let sub = null;
     if (showTasks) {
-      sub = a.state === "work" && a.seated ? a.p.task.trim() || null : a.label;
-      if (sub && sub.length > 30) sub = `${sub.slice(0, 29)}…`;
+      const timer = a.p.hq?.timer;
+      if (timer) {
+        // Do Yellow Space: projeto (ou tarefa) e o cronômetro. Café, água e conversa
+        // não param o relógio: a pausa aparece só no balão.
+        let what = a.p.hq.project || a.p.task.trim();
+        if (what.length > 18) what = `${what.slice(0, 17)}…`;
+        sub = `${what} · ${timer.state === "paused" ? "pausado" : clock(elapsedNow(timer))}`;
+      } else {
+        sub = a.state === "work" && a.seated ? a.p.task.trim() || null : a.label;
+        if (sub && sub.length > 30) sub = `${sub.slice(0, 29)}…`;
+      }
     }
     return { name: first(a.p), sub };
   }
@@ -799,7 +812,8 @@ export function mountScene(people, { onActivity = () => {} } = {}) {
       const cx = Math.round(cam.ox + X * cam.s);
       const headTop = cam.oy + Y * cam.s - (a.seated ? 50 : 54) * cam.s;
       const txt = plateText(a);
-      const pw = Math.max(measure(g, NAME_FONT, txt.name), txt.sub ? measure(g, SUB_FONT, txt.sub) : 0) + 16;
+      // Dígitos medidos como "0" para o crachá não tremer quando o cronômetro anda.
+      const pw = Math.max(measure(g, NAME_FONT, txt.name), txt.sub ? measure(g, SUB_FONT, txt.sub.replace(/\d/g, "0")) + 2 : 0) + 16;
       const ph = txt.sub ? 31 : 18;
       const bub = bubbleOf(a);
       let bw = 0;
@@ -880,6 +894,7 @@ export function mountScene(people, { onActivity = () => {} } = {}) {
 
   return {
     refresh() {
+      labelButtons();
       room.renderBackground();
       for (const a of actors) {
         a.label = "";

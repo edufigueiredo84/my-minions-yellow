@@ -618,16 +618,16 @@ function drawBackground(g, { logo, now, people }) {
     );
   }
 
-  // quadro branco (kanban com as tarefas reais)
+  // quadro branco (kanban com quem está livre e quem está em missão)
   const qx0 = 1.0;
   const qx1 = 4.3;
   planeX(g, qx0 - 0.05, qx1 + 0.05, 0, 50, 108, "#7e8790");
   planeX(g, qx0, qx1, 0, 52, 106, "#fbfcfd");
   const colW = (qx1 - qx0) / 3;
   for (let k = 1; k < 3; k++) line(g, iso(qx0 + colW * k, 0, 54), iso(qx0 + colW * k, 0, 104), "#d6dbe0");
-  const totalQueue = people.reduce((n, p) => n + p.queue.length, 0);
+  // colunas: livres, em andamento, feito (decorativa)
   const busy = people.filter((p) => p.task).length;
-  const counts = [Math.min(totalQueue, 9), busy, 4];
+  const counts = [people.length - busy, busy, 4];
   const noteC = ["#f6ce52", "#9ad0f5", "#a8e0a0"];
   ["#e0705a", "#f6ce52", "#3fbf7f"].forEach((c, k) => {
     const [X0, Y0] = iso(qx0 + colW * k, 0, 104);

@@ -5,6 +5,7 @@ import "@fontsource/space-grotesk/latin-600.css";
 import "./style.css";
 import { mountScene } from "./scene/engine.js";
 import { avatarDataURL } from "./scene/avatar.js";
+import { HQ, startHqSync, timerText } from "./hq.js";
 const people = [
   {
     name: "João Marcelo",
@@ -18,7 +19,6 @@ const people = [
     mug: "#e0705a",
     extra: "papers",
     task: "Integração da API de pagamentos",
-    queue: ["Revisar documentação da API"],
   },
   {
     name: "Helber Kauê",
@@ -32,7 +32,6 @@ const people = [
     mug: "#4f8fc0",
     extra: "can",
     task: "Ajustes no dashboard",
-    queue: ["Revisar pull requests", "Atualizar componentes"],
   },
   {
     name: "Gabriel Xavier",
@@ -46,7 +45,6 @@ const people = [
     mug: "#f6ce52",
     extra: "duck",
     task: "Otimização das consultas",
-    queue: ["Documentar índices"],
   },
   {
     name: "Daniely Vasconcelos",
@@ -60,7 +58,6 @@ const people = [
     mug: "#9b6bc2",
     extra: "succulent",
     task: "Testes do fluxo de cadastro",
-    queue: ["Validar recuperação de senha"],
   },
   {
     name: "Pedro Marinho",
@@ -74,7 +71,6 @@ const people = [
     mug: "#3f9a6a",
     extra: "notebook",
     task: "",
-    queue: [],
   },
   {
     name: "Eduardo Figueirêdo",
@@ -89,7 +85,6 @@ const people = [
     extra: "tablet",
     screen: "design",
     task: "Novo fluxo de onboarding",
-    queue: ["Revisar protótipos", "Alinhar handoff"],
   },
 ];
 const key = "yellowkite-office-v1";
@@ -103,14 +98,11 @@ try {
     s.every(
       (p) =>
         p &&
-        typeof p.task === "string" &&
-        Array.isArray(p.queue) &&
-        p.queue.every((q) => typeof q === "string"),
+        typeof p.task === "string",
     )
   ) {
     s.forEach((p, i) => {
       people[i].task = p.task;
-      people[i].queue = p.queue;
     });
     saved = true;
   }
@@ -129,29 +121,32 @@ const avatars = people.map(avatarDataURL);
 const avatar = (p) =>
   `<div class="mini-avatar" style="background:${p.color}2e"><img src="${avatars[people.indexOf(p)]}" alt="" width="26" height="32"/></div>`;
 const activities = people.map(() => "");
+let hqStatus = "Conectando ao Yellow Space…";
 document.querySelector("#app").innerHTML = `<header class="topbar"><div class="brand-area"><div class="brand"><img src="/yellowkite-black.svg" width="156" height="41" alt="YellowKite"/></div><div class="divider"></div><div class="workspace-label">NOSSO ESPAÇO<strong>Setor de Tecnologia</strong></div></div><div class="top-actions"><div class="live"><i class="dot"></i> Escritório aberto</div><time class="clock"></time><div class="profile" title="YellowKite">YK</div></div></header><main class="office-stage">
 <section class="office-panel" aria-label="Escritório virtual isométrico com a mesa da equipe e seis colaboradores"><canvas class="office-scene" aria-hidden="true"></canvas><div class="actor-layer" id="characters"></div><div class="actor-card" id="actor-card" hidden></div></section>
 <section class="workspace-card floating-panel" aria-label="Informações do escritório">
 <button class="workspace-toggle" id="workspace-toggle" aria-expanded="true" aria-controls="workspace-details"><span><span class="eyebrow">YELLOWKITE HQ</span><strong>Nosso escritório<span style="color:#d3af36">.</span></strong></span><span class="collapse-icon" aria-hidden="true">−</span></button>
-<div id="workspace-details"><p class="subtitle">Cada um no seu ritmo.<br>Todo mundo na mesma direção.</p><div class="legend"><span><i class="dot"></i>Em uma missão</span><span><i class="dot" style="background:#d4b65d"></i>Livre para decolar</span></div><p class="scene-hint">Arraste a sala para explorar · scroll para zoom<br>Passe o mouse em alguém para ver a fila, clique para editar</p></div>
+<div id="workspace-details"><p class="subtitle">Cada um no seu ritmo.<br>Todo mundo na mesma direção.</p><div class="legend"><span><i class="dot"></i>Em uma missão</span><span><i class="dot" style="background:#d4b65d"></i>Livre para decolar</span></div><p class="scene-hint">Arraste a sala para explorar · scroll para zoom<br>Passe o mouse em alguém para ver o que está fazendo${HQ.url ? "" : ", clique para editar"}</p></div>
 </section>
 <aside class="team-panel floating-panel" aria-label="Equipe">
 <button class="team-head" id="team-toggle" aria-expanded="true" aria-controls="team-details"><span class="team-title">A tripulação <small>06 pessoas</small></span><span class="collapse-icon" aria-hidden="true">−</span></button>
 <div id="team-details"><div class="team-summary"></div><div class="team-list"></div><div class="team-bottom"><i class="dot"></i> As pequenas pausas também fazem parte.</div></div></aside>
-<nav class="floating-dock" aria-label="Controles do escritório"><button id="team-nav" aria-label="Equipe" aria-expanded="true" aria-controls="team-details">♧ <span>Equipe</span></button><button class="primary" id="add-task"><span>＋</span> Nova tarefa</button><span class="dock-divider"></span><button id="labels" aria-pressed="true" title="Mostrar tarefas na sala">▤ <span>Tarefas</span></button><button id="motion" title="Pausar animação" aria-label="Pausar animação">II</button><button id="zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="zoom-reset" title="Centralizar escritório" aria-label="Centralizar escritório">100%</button><button id="zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">＋</button></nav>
+<nav class="floating-dock" aria-label="Controles do escritório"><button id="team-nav" aria-label="Equipe" aria-expanded="true" aria-controls="team-details">♧ <span>Equipe</span></button>${HQ.url ? "" : `<button class="primary" id="add-task"><span>＋</span> Nova tarefa</button>`}<span class="dock-divider"></span><button id="labels" aria-pressed="true" title="Mostrar tarefas na sala">▤ <span>Tarefas</span></button><button id="motion" title="Pausar animação" aria-label="Pausar animação">II</button><button id="zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="zoom-reset" title="Centralizar escritório" aria-label="Centralizar escritório">100%</button><button id="zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">＋</button></nav>
 <div class="save-badge" id="save-status" aria-live="polite"></div>
 </main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>`;
 function renderTeam() {
   document.querySelector(".team-list").innerHTML = people
     .map(
       (p, i) =>
-        `<button class="person-card ${p.task ? "" : "idle"}" data-person="${i}"><div class="person-top">${avatar(p)}<div class="person-id"><div class="person-name">${esc(p.name)}</div><div class="person-role">${esc(p.role)}</div></div><i class="dot" style="background:${p.task ? "#77a07a" : "#d3b354"}"></i></div><p class="person-activity"><i class="dot"></i><span data-activity="${i}">${esc(activities[i])}</span></p><p class="person-label">Agora</p><p class="person-task">${esc(p.task || "Livre para decolar")}</p><p class="person-label">Fila · ${p.queue.length}</p>${p.queue.length ? `<ol class="queue-peek">${p.queue.slice(0, 2).map((q) => `<li>${esc(q)}</li>`).join("")}</ol>${p.queue.length > 2 ? `<p class="person-more">+${p.queue.length - 2} na fila</p>` : ""}` : `<p class="person-more">Sem tarefas na fila</p>`}</button>`,
+        `<${p.hq ? "article" : "button"} class="person-card ${p.task ? "" : "idle"}" ${p.hq ? "" : `data-person="${i}"`}><div class="person-top">${avatar(p)}<div class="person-id"><div class="person-name">${esc(p.name)}</div><div class="person-role">${esc(p.role)}</div></div><i class="dot" style="background:${p.task ? "#77a07a" : "#d3b354"}"></i></div><p class="person-activity"><i class="dot"></i><span data-activity="${i}">${esc(activities[i])}</span></p><p class="person-label">Agora${p.hq?.project ? ` · ${esc(p.hq.project)}` : ""}</p><p class="person-task">${esc(p.task || "Livre para decolar")}</p>${p.hq?.timer ? `<p class="person-timer ${p.hq.timer.state}"><span data-timer="${i}">${timerText(p.hq.timer)}</span></p>` : ""}</${p.hq ? "article" : "button"}>`,
     )
     .join("");
   const n = people.filter((p) => p.task).length;
   document.querySelector(".team-summary").innerHTML =
     `<span><i class="dot"></i> ${n} em uma missão</span><span><i class="dot" style="background:#d3b354"></i> ${6 - n} ${6 - n === 1 ? "disponível" : "disponíveis"}</span>`;
-  document.querySelector("#save-status").textContent = storageOK
+  document.querySelector("#save-status").textContent = HQ.url
+    ? hqStatus
+    : storageOK
     ? saved
       ? "✓ Salvo neste navegador"
       : "Demonstração · tarefas de exemplo"
@@ -187,7 +182,7 @@ let selected = 0,
   opener = null;
 function openEditor(i) {
   selected = i;
-  draft = { task: people[i].task, queue: [...people[i].queue] };
+  draft = { task: people[i].task };
   if (!document.querySelector(".dialog")) opener = document.activeElement;
   drawEditor();
   document.querySelector("#current-task").focus();
@@ -195,7 +190,7 @@ function openEditor(i) {
 function drawEditor() {
   const p = people[selected];
   document.querySelector("#modal-root").innerHTML =
-    `<div class="dialog-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div class="dialog-header"><h2 id="editor-title">Organizar a missão</h2><button class="close" id="close-editor" aria-label="Fechar">✕</button></div><div class="editor-person">${avatar(p)}<div><div class="person-name">${esc(p.name)}</div><div class="person-role">${esc(p.role)}</div></div></div><label class="label" for="person-select">Colaborador</label><select class="input" id="person-select">${people.map((p, i) => `<option value="${i}" ${i === selected ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select><label class="label" for="current-task">Missão atual</label><input id="current-task" class="input" maxlength="160" placeholder="Qual é a missão de agora?" value="${esc(draft.task)}"/><button class="complete" id="complete-task" ${draft.task || draft.queue.length ? "" : "disabled"}>${draft.task ? "✓ Concluir e iniciar a próxima" : "→ Iniciar próxima tarefa"}</button><label class="label" for="new-queued">Próximas decolagens · ${draft.queue.length}</label><form id="queue-form" class="input-row"><input class="input" id="new-queued" placeholder="Adicionar uma tarefa à fila" maxlength="160" required/><button class="primary" aria-label="Adicionar à fila">＋</button></form><ol class="queue-list">${draft.queue.map((q, i) => `<li><small style="color:#9aa38d">${String(i + 1).padStart(2, "0")}</small><span>${esc(q)}</span><button class="small-button" data-up="${i}" ${i === 0 ? "disabled" : ""} aria-label="Mover tarefa ${i + 1} para cima">↑</button><button class="small-button" data-remove="${i}" aria-label="Remover tarefa ${i + 1}">✕</button></li>`).join("")}</ol>${draft.queue.length ? "" : '<p class="empty">Um céu aberto por aqui. Adicione a próxima missão.</p>'}<div class="editor-footer"><p>As alterações ficam neste navegador.<br>Pausas não interrompem as tarefas.</p><button class="primary" id="save-editor">Salvar alterações</button></div></section></div>`;
+    `<div class="dialog-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div class="dialog-header"><h2 id="editor-title">Organizar a missão</h2><button class="close" id="close-editor" aria-label="Fechar">✕</button></div><div class="editor-person">${avatar(p)}<div><div class="person-name">${esc(p.name)}</div><div class="person-role">${esc(p.role)}</div></div></div><label class="label" for="person-select">Colaborador</label><select class="input" id="person-select">${people.map((p, i) => (p.hq ? "" : `<option value="${i}" ${i === selected ? "selected" : ""}>${esc(p.name)}</option>`)).join("")}</select><label class="label" for="current-task">Missão atual</label><input id="current-task" class="input" maxlength="160" placeholder="Qual é a missão de agora?" value="${esc(draft.task)}"/><button class="complete" id="complete-task" ${draft.task.trim() ? "" : "disabled"}>✓ Concluir missão</button><div class="editor-footer"><p>As alterações ficam neste navegador.<br>Pausas não interrompem as tarefas.</p><button class="primary" id="save-editor">Salvar alterações</button></div></section></div>`;
 }
 function closeEditor() {
   document.querySelector("#modal-root").innerHTML = "";
@@ -205,58 +200,35 @@ function closeEditor() {
 document.addEventListener("input", (e) => {
   if (e.target.id === "current-task") {
     draft.task = e.target.value;
-    document.querySelector("#complete-task").disabled =
-      !draft.task.trim() && !draft.queue.length;
-    document.querySelector("#complete-task").textContent = draft.task.trim()
-      ? "✓ Concluir e iniciar a próxima"
-      : "→ Iniciar próxima tarefa";
+    document.querySelector("#complete-task").disabled = !draft.task.trim();
   }
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "person-select") openEditor(Number(e.target.value));
 });
-document.addEventListener("submit", (e) => {
-  if (e.target.id === "queue-form") {
-    e.preventDefault();
-    const t = document.querySelector("#new-queued").value.trim();
-    if (!t) return;
-    draft.queue.push(t);
-    drawEditor();
-    document.querySelector("#new-queued").focus();
-  }
-});
 document.addEventListener("click", (e) => {
   const person = e.target.closest("[data-person]");
-  if (person) openEditor(Number(person.dataset.person));
-  if (e.target.closest("#add-task")) openEditor(0);
+  if (person && !people[person.dataset.person].hq) openEditor(Number(person.dataset.person));
+  if (e.target.closest("#add-task")) {
+    const first = people.findIndex((p) => !p.hq);
+    if (first >= 0) openEditor(first);
+  }
   if (
     e.target.id === "close-editor" ||
     e.target.classList.contains("dialog-backdrop")
   )
     closeEditor();
   if (e.target.id === "complete-task") {
-    draft.task = draft.queue.shift() || "";
+    draft.task = "";
     drawEditor();
     document.querySelector("#current-task").focus();
   }
-  if (e.target.dataset.remove !== undefined) {
-    draft.queue.splice(Number(e.target.dataset.remove), 1);
-    drawEditor();
-    document.querySelector("#new-queued").focus();
-  }
-  if (e.target.dataset.up !== undefined) {
-    const i = Number(e.target.dataset.up);
-    [draft.queue[i - 1], draft.queue[i]] = [draft.queue[i], draft.queue[i - 1]];
-    drawEditor();
-    document.querySelector("#new-queued").focus();
-  }
   if (e.target.id === "save-editor") {
     people[selected].task = draft.task.trim();
-    people[selected].queue = [...draft.queue];
     try {
       localStorage.setItem(
         key,
-        JSON.stringify(people.map(({ task, queue }) => ({ task, queue }))),
+        JSON.stringify(people.map(({ task }) => ({ task }))),
       );
       saved = true;
       storageOK = true;
@@ -324,3 +296,26 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock, 10000);
+// Yellow Space: tarefa atual, projeto e cronômetro de cada um (ver src/hq.js).
+const hhmm = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+startHqSync(people, {
+  onData(changed) {
+    if (!changed) return;
+    renderTeam();
+    scene.refresh();
+  },
+  onStatus({ ok, at, error }) {
+    hqStatus = ok
+      ? `Yellow Space · atualizado às ${hhmm(at)}`
+      : at
+        ? `Yellow Space sem resposta · última leitura às ${hhmm(at)}`
+        : `Yellow Space indisponível (${error})`;
+    document.querySelector("#save-status").textContent = hqStatus;
+  },
+});
+setInterval(() => {
+  for (const el of document.querySelectorAll("[data-timer]")) {
+    const timer = people[el.dataset.timer]?.hq?.timer;
+    if (timer?.state === "running") el.textContent = timerText(timer);
+  }
+}, 1000);
