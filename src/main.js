@@ -3,65 +3,91 @@ import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-700.css";
 import "@fontsource/space-grotesk/latin-600.css";
 import "./style.css";
-import { sprite, mountScene } from "./scene.js";
+import { mountScene } from "./scene/engine.js";
+import { avatarDataURL } from "./scene/avatar.js";
 const people = [
   {
     name: "João Marcelo",
     role: "Analista de Sistemas",
-    color: "#6c90a0",
-    skin: "#c78d64",
-    hair: "#493931",
-    desk: [1.7, 2.1],
+    color: "#4f8fc0",
+    skin: "#c98e64",
+    hair: "#3b2c24",
+    pants: "#34405a",
+    hairStyle: "short",
+    acc: "headphones",
+    mug: "#e0705a",
+    extra: "papers",
     task: "Integração da API de pagamentos",
     queue: ["Revisar documentação da API"],
   },
   {
     name: "Helber Kauê",
     role: "Analista de Sistemas",
-    color: "#a983b3",
+    color: "#9b6bc2",
     skin: "#d7a478",
-    hair: "#3b302b",
-    desk: [4.7, 2.1],
+    hair: "#2c2420",
+    pants: "#2f3440",
+    hairStyle: "spiky",
+    acc: "",
+    mug: "#4f8fc0",
+    extra: "can",
     task: "Ajustes no dashboard",
     queue: ["Revisar pull requests", "Atualizar componentes"],
   },
   {
     name: "Gabriel Xavier",
     role: "Analista de Sistemas",
-    color: "#6a9676",
-    skin: "#ad7853",
-    hair: "#302d29",
-    desk: [7.7, 2.1],
+    color: "#3f9a6a",
+    skin: "#a8724c",
+    hair: "#231f1c",
+    pants: "#44505e",
+    hairStyle: "buzz",
+    acc: "beard",
+    mug: "#f6ce52",
+    extra: "duck",
     task: "Otimização das consultas",
     queue: ["Documentar índices"],
   },
   {
     name: "Daniely Vasconcelos",
     role: "Analista de Sistemas",
-    color: "#c57a69",
-    skin: "#d6a277",
-    hair: "#523a2e",
-    desk: [1.7, 5.2],
+    color: "#e0705a",
+    skin: "#d9a57a",
+    hair: "#4a3024",
+    pants: "#38415a",
+    hairStyle: "long",
+    acc: "earrings",
+    mug: "#9b6bc2",
+    extra: "succulent",
     task: "Testes do fluxo de cadastro",
     queue: ["Validar recuperação de senha"],
   },
   {
     name: "Pedro Marinho",
     role: "Estagiário",
-    color: "#c4a24b",
+    color: "#f0b429",
     skin: "#e7b68b",
-    hair: "#65442f",
-    desk: [4.7, 5.2],
+    hair: "#5a3a26",
+    pants: "#4a5a6e",
+    hairStyle: "curly",
+    acc: "lanyard",
+    mug: "#3f9a6a",
+    extra: "notebook",
     task: "",
     queue: [],
   },
   {
     name: "Eduardo Figueirêdo",
     role: "Supervisor e UX/UI designer",
-    color: "#5f8580",
+    color: "#2f6b5c",
     skin: "#c99165",
-    hair: "#3d332c",
-    desk: [7.7, 5.2],
+    hair: "#2e2620",
+    pants: "#2b2f36",
+    hairStyle: "side",
+    acc: "glasses",
+    mug: "#f6ce52",
+    extra: "tablet",
+    screen: "design",
     task: "Novo fluxo de onboarding",
     queue: ["Revisar protótipos", "Alinhar handoff"],
   },
@@ -99,25 +125,27 @@ const esc = (s) =>
         c
       ],
   );
+const avatars = people.map(avatarDataURL);
 const avatar = (p) =>
-  `<div class="mini-avatar" style="background:${p.color}25"><svg viewBox="-20 -44 40 48" aria-hidden="true">${sprite(p)}</svg></div>`;
+  `<div class="mini-avatar" style="background:${p.color}2e"><img src="${avatars[people.indexOf(p)]}" alt="" width="26" height="32"/></div>`;
+const activities = people.map(() => "");
 document.querySelector("#app").innerHTML = `<header class="topbar"><div class="brand-area"><div class="brand"><img src="/yellowkite-black.svg" width="156" height="41" alt="YellowKite"/></div><div class="divider"></div><div class="workspace-label">NOSSO ESPAÇO<strong>Setor de Tecnologia</strong></div></div><div class="top-actions"><div class="live"><i class="dot"></i> Escritório aberto</div><time class="clock"></time><div class="profile" title="YellowKite">YK</div></div></header><main class="office-stage">
-<section class="office-panel" aria-label="Escritório virtual isométrico"><svg class="office-scene" viewBox="0 0 870 620" aria-label="Escritório isométrico com seis estações e colaboradores interativos"><defs><pattern id="ground" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#afbea2" opacity=".3"/></pattern><filter id="shadow"><feGaussianBlur stdDeviation="10"/></filter></defs><rect width="870" height="620" fill="url(#ground)"/><g id="room-root"></g></svg></section>
+<section class="office-panel" aria-label="Escritório virtual isométrico com a mesa da equipe e seis colaboradores"><canvas class="office-scene" aria-hidden="true"></canvas><div class="actor-layer" id="characters"></div><div class="actor-card" id="actor-card" hidden></div></section>
 <section class="workspace-card floating-panel" aria-label="Informações do escritório">
 <button class="workspace-toggle" id="workspace-toggle" aria-expanded="true" aria-controls="workspace-details"><span><span class="eyebrow">YELLOWKITE HQ</span><strong>Nosso escritório<span style="color:#d3af36">.</span></strong></span><span class="collapse-icon" aria-hidden="true">−</span></button>
-<div id="workspace-details"><p class="subtitle">Cada um no seu ritmo.<br>Todo mundo na mesma direção.</p><div class="legend"><span><i class="dot"></i>Em uma missão</span><span><i class="dot" style="background:#d4b65d"></i>Livre para decolar</span></div><p class="scene-hint">Arraste a sala para explorar · use o scroll para zoom</p></div>
+<div id="workspace-details"><p class="subtitle">Cada um no seu ritmo.<br>Todo mundo na mesma direção.</p><div class="legend"><span><i class="dot"></i>Em uma missão</span><span><i class="dot" style="background:#d4b65d"></i>Livre para decolar</span></div><p class="scene-hint">Arraste a sala para explorar · scroll para zoom<br>Passe o mouse em alguém para ver a fila, clique para editar</p></div>
 </section>
 <aside class="team-panel floating-panel" aria-label="Equipe">
 <button class="team-head" id="team-toggle" aria-expanded="true" aria-controls="team-details"><span class="team-title">A tripulação <small>06 pessoas</small></span><span class="collapse-icon" aria-hidden="true">−</span></button>
 <div id="team-details"><div class="team-summary"></div><div class="team-list"></div><div class="team-bottom"><i class="dot"></i> As pequenas pausas também fazem parte.</div></div></aside>
-<nav class="floating-dock" aria-label="Controles do escritório"><button id="team-nav" aria-label="Equipe" aria-expanded="true" aria-controls="team-details">♧ <span>Equipe</span></button><button class="primary" id="add-task"><span>＋</span> Nova tarefa</button><span class="dock-divider"></span><button id="motion" title="Pausar animação" aria-label="Pausar animação">II</button><button id="zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="zoom-reset" title="Centralizar escritório" aria-label="Centralizar escritório">100%</button><button id="zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">＋</button></nav>
+<nav class="floating-dock" aria-label="Controles do escritório"><button id="team-nav" aria-label="Equipe" aria-expanded="true" aria-controls="team-details">♧ <span>Equipe</span></button><button class="primary" id="add-task"><span>＋</span> Nova tarefa</button><span class="dock-divider"></span><button id="labels" aria-pressed="true" title="Mostrar tarefas na sala">▤ <span>Tarefas</span></button><button id="motion" title="Pausar animação" aria-label="Pausar animação">II</button><button id="zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="zoom-reset" title="Centralizar escritório" aria-label="Centralizar escritório">100%</button><button id="zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">＋</button></nav>
 <div class="save-badge" id="save-status" aria-live="polite"></div>
 </main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>`;
 function renderTeam() {
   document.querySelector(".team-list").innerHTML = people
     .map(
       (p, i) =>
-        `<button class="person-card ${p.task ? "" : "idle"}" data-person="${i}"><div class="person-top">${avatar(p)}<div><div class="person-name">${esc(p.name)}</div><div class="person-role">${esc(p.role)}</div></div><i class="dot" style="background:${p.task ? "#77a07a" : "#d3b354"}"></i></div><div class="task-line">${p.task ? "›" : "✧"} <span>${esc(p.task || "Livre para decolar")}</span></div><div class="task-meta"><span class="status-tag">${p.task ? "Em andamento" : "Disponível"}</span><span>${p.queue.length ? `+${p.queue.length} na fila` : "Sem tarefas na fila"}</span></div></button>`,
+        `<button class="person-card ${p.task ? "" : "idle"}" data-person="${i}"><div class="person-top">${avatar(p)}<div><div class="person-name">${esc(p.name)}</div><div class="person-role">${esc(p.role)}</div></div><i class="dot" style="background:${p.task ? "#77a07a" : "#d3b354"}"></i></div><div class="task-line">${p.task ? "›" : "✧"} <span>${esc(p.task || "Livre para decolar")}</span></div>${p.queue.length ? `<ol class="queue-peek">${p.queue.slice(0, 2).map((q) => `<li>${esc(q)}</li>`).join("")}</ol>` : ""}<div class="task-meta"><span class="status-tag">${p.task ? "Em andamento" : "Disponível"}</span><span>${p.queue.length > 2 ? `+${p.queue.length - 2} na fila` : p.queue.length ? `${p.queue.length} na fila` : "Sem tarefas na fila"}</span><span class="activity" data-activity="${i}">${esc(activities[i])}</span></div></button>`,
     )
     .join("");
   const n = people.filter((p) => p.task).length;
@@ -130,7 +158,21 @@ function renderTeam() {
     : "Alterações apenas nesta sessão";
 }
 renderTeam();
-mountScene(people);
+const scene = mountScene(people, {
+  onActivity(i, label) {
+    activities[i] = label;
+    const el = document.querySelector(`[data-activity="${i}"]`);
+    if (el) el.textContent = label;
+  },
+});
+const labelsButton = document.querySelector("#labels");
+function setLabels(on) {
+  labelsButton.setAttribute("aria-pressed", String(on));
+  labelsButton.title = on ? "Ocultar tarefas na sala" : "Mostrar tarefas na sala";
+  scene.setShowTasks(on);
+}
+labelsButton.onclick = () => setLabels(labelsButton.getAttribute("aria-pressed") !== "true");
+setLabels(!matchMedia("(max-width: 760px)").matches);
 function toast(t) {
   document.querySelector("#toast-root").innerHTML =
     `<div class="toast">${esc(t)}</div>`;
@@ -222,6 +264,7 @@ document.addEventListener("click", (e) => {
       storageOK = false;
     }
     renderTeam();
+    scene.refresh();
     closeEditor();
     toast(
       storageOK
@@ -249,12 +292,6 @@ document.addEventListener("keydown", (e) => {
         first.focus();
       }
     }
-  } else if (
-    (e.key === "Enter" || e.key === " ") &&
-    e.target.matches(".character")
-  ) {
-    e.preventDefault();
-    openEditor(Number(e.target.dataset.person));
   }
 });
 function setPanel(panel, expanded) {
